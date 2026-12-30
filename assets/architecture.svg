@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640" viewBox="0 0 960 640" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <rect width="960" height="640" fill="#0d1117"/>
+  <text x="480" y="42" fill="#e6edf3" font-size="22" font-weight="600" text-anchor="middle">ai-telegram-agent architecture</text>
+
+  <rect x="330" y="70" width="300" height="54" rx="10" fill="#1f6feb" opacity="0.18" stroke="#58a6ff"/>
+  <text x="480" y="94" fill="#e6edf3" font-size="15" text-anchor="middle" font-weight="600">Telegram Bot API</text>
+  <text x="480" y="113" fill="#8b949e" font-size="12" text-anchor="middle">long polling getUpdates / sendMessage</text>
+
+  <line x1="480" y1="124" x2="480" y2="164" stroke="#58a6ff" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="492" y="148" fill="#8b949e" font-size="12">updates</text>
+
+  <rect x="250" y="164" width="460" height="64" rx="10" fill="#161b22" stroke="#30363d"/>
+  <text x="480" y="188" fill="#e6edf3" font-size="15" text-anchor="middle" font-weight="600">channel/client.py + channel/router.py</text>
+  <text x="480" y="210" fill="#8b949e" font-size="12" text-anchor="middle">auth check, commands, reply delivery, message splitting</text>
+
+  <line x1="330" y1="228" x2="330" y2="268" stroke="#3fb950" stroke-width="2" marker-end="url(#arrow-green)"/>
+  <text x="200" y="252" fill="#8b949e" font-size="12">quota check</text>
+  <line x1="630" y1="228" x2="630" y2="268" stroke="#d29922" stroke-width="2" marker-end="url(#arrow-orange)"/>
+  <text x="646" y="252" fill="#8b949e" font-size="12">history</text>
+
+  <rect x="150" y="268" width="360" height="60" rx="10" fill="#161b22" stroke="#3fb950"/>
+  <text x="330" y="292" fill="#e6edf3" font-size="15" text-anchor="middle" font-weight="600">limits/quota.py</text>
+  <text x="330" y="312" fill="#8b949e" font-size="12" text-anchor="middle">per-user daily window, plans, reset at midnight</text>
+
+  <rect x="540" y="268" width="300" height="60" rx="10" fill="#161b22" stroke="#d29922"/>
+  <text x="690" y="292" fill="#e6edf3" font-size="15" text-anchor="middle" font-weight="600">agent/memory.py + SQLite</text>
+  <text x="690" y="312" fill="#8b949e" font-size="12" text-anchor="middle">messages, facts, usage rows</text>
+
+  <line x1="480" y1="328" x2="480" y2="372" stroke="#58a6ff" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <rect x="270" y="372" width="420" height="70" rx="10" fill="#1f6feb" opacity="0.18" stroke="#58a6ff"/>
+  <text x="480" y="398" fill="#e6edf3" font-size="15" text-anchor="middle" font-weight="600">agent/core.py — tool loop</text>
+  <text x="480" y="420" fill="#8b949e" font-size="12" text-anchor="middle">think → call tool → observe → answer (max_tool_steps)</text>
+
+  <line x1="330" y1="442" x2="330" y2="500" stroke="#3fb950" stroke-width="2" marker-end="url(#arrow-green)"/>
+  <line x1="630" y1="442" x2="630" y2="500" stroke="#d29922" stroke-width="2" marker-end="url(#arrow-orange)"/>
+
+  <rect x="120" y="500" width="360" height="96" rx="10" fill="#161b22" stroke="#3fb950"/>
+  <text x="300" y="524" fill="#e6edf3" font-size="15" text-anchor="middle" font-weight="600">tools/registry.py</text>
+  <text x="300" y="546" fill="#8b949e" font-size="12" text-anchor="middle">current_time · fetch_page · web_search</text>
+  <text x="300" y="566" fill="#8b949e" font-size="12" text-anchor="middle">read_file · write_file · browse_page</text>
+  <text x="300" y="586" fill="#6e7681" font-size="11" text-anchor="middle">JSON schemas exported to the model</text>
+
+  <rect x="540" y="500" width="300" height="96" rx="10" fill="#161b22" stroke="#d29922"/>
+  <text x="690" y="524" fill="#e6edf3" font-size="15" text-anchor="middle" font-weight="600">llm/</text>
+  <text x="690" y="546" fill="#8b949e" font-size="12" text-anchor="middle">gemini.py — REST function calling</text>
+  <text x="690" y="566" fill="#8b949e" font-size="12" text-anchor="middle">scripted.py — offline test double</text>
+  <text x="690" y="586" fill="#6e7681" font-size="11" text-anchor="middle">one interface, swappable provider</text>
+
+  <defs>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#3fb950"/>
+    </marker>
+    <marker id="arrow-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#d29922"/>
+    </marker>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#58a6ff"/>
+    </marker>
+  </defs>
+</svg>
