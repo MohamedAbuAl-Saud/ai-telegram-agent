@@ -14,7 +14,7 @@ from scripts.mock_telegram import MockTelegramServer, build_update
 def main():
     updates = [
         build_update("/start", update_id=1, message_id=1),
-        build_update("كام الساعة دلوقتي؟", update_id=2, message_id=2),
+        build_update("What time is it?", update_id=2, message_id=2),
         build_update("/usage", update_id=3, message_id=3),
     ]
     server = MockTelegramServer(updates=updates, port=0).start()

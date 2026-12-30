@@ -1,7 +1,7 @@
 from agent.models import Message
 
 
-def run_transcript(app, user_id=555001, text="كام الساعة دلوقتي؟"):
+def run_transcript(app, user_id=555001, text="What time is it right now?"):
     turn = app.agent.run(user_id, text)
     print("=" * 68)
     print("AI TELEGRAM AGENT - OFFLINE TURN (scripted model, real tool loop)")

@@ -84,7 +84,7 @@ def build_update(text, user_id=555001, chat_id=555001, update_id=1, message_id=1
 
 
 if __name__ == "__main__":
-    server = MockTelegramServer(updates=[build_update("كام الساعة؟")]).start()
+    server = MockTelegramServer(updates=[build_update("What time is it?")]).start()
     print(f"mock telegram listening on {server.api_base}")
     try:
         while True:

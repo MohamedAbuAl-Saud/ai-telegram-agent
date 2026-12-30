@@ -1,7 +1,7 @@
 from agent.models import AgentTurn, Message
 from agent.prompts import build_system_prompt
 
-FALLBACK_REPLY = "معلش، مقدرتش أكمّل الطلب ده. جرّب تقوله بطريقة تانية."
+FALLBACK_REPLY = "Sorry, I could not finish that request. Try wording it differently."
 
 
 class AgentLoop:

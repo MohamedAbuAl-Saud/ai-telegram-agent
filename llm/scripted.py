@@ -32,7 +32,7 @@ def clock_script():
         parts = stamp.split()
         clock = parts[1][:5] if len(parts) > 1 else stamp
         zone = parts[2] if len(parts) > 2 else ""
-        return LLMResponse(text=f"دلوقتي الساعة {clock} بتوقيت {zone}.")
+        return LLMResponse(text=f"It is {clock} {zone}.".strip())
 
     return [
         LLMResponse(tool_calls=[ToolCall(name="current_time", arguments={}, call_id="call_1")]),

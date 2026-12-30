@@ -1,103 +1,103 @@
-# DEVELOPER — شرح المشروع بالبلدي
+# DEVELOPER — how this project is built
 
-الملف ده ليك إنت، المطور. كل ملف في المشروع موجود ليه سبب، وده شرح كل واحد بلغة بسيطة من غير كود زيادة.
+This file is for whoever maintains the code. Every file exists for a reason; here is what each one does and how to change it without breaking the rest.
 
-## الفكرة في سطرين
+## The idea in two sentences
 
-البوت بيستقبل رسالة من تيليجرام، بيبعت للموديل الرسالة + قايمة الأدوات اللي يقدر يستخدمها. الموديل يا إما يرد على طول، يا إما يقول "نفّذ الأداة الفلانية". إحنا ننفذها ونرجّع النتيجة للموديل تاني، ويفضل يلف كده لحد ما يقرر يرد على المستخدم. اللفة دي هي اللي بتخليه يجيب معلومة حقيقية بدل ما يخترع.
+The bot receives a Telegram message, sends the model the message plus the list of tools it may use, and the model either answers directly or asks for a tool. The tool runs, its result goes back into the conversation, and the loop repeats until the model writes a final answer. That loop is what lets the bot answer with real data instead of guessing.
 
-## الملفات واحدة واحدة
+## Files one by one
 
 **`run.py`**
-نقطة البداية. بيقرأ الإعدادات، يفتح قاعدة البيانات، يبني الأدوات والموديل والـrouter، وبعد كده يدخل في لوب الـpolling: كل شوية يسأل تيليجرام "في رسايل جديدة؟". فيه كمان `--check` (يتأكد إن الإعدادات كاملة) و`--demo` (لفة واحدة من غير تيليجرام ولا مفتاح موديل) و`--once` (لفة polling واحدة وخلاص، مفيدة للتجربة).
+Entry point. Reads settings, opens the database, builds the tools, the model client and the router, then runs the polling loop: ask Telegram for new updates, hand each one to the router. `--check` prints a configuration report, `--demo` runs a single offline turn with the scripted model, `--once` does one polling pass.
 
 **`config/settings.py`**
-كل الإعدادات بتتقرأ من `.env` هنا. فيه دالة صغيرة بتقرأ ملف `.env` لوحده عشان ما نعتمدش على مكتبة زيادة، ودوال `env_int` و`env_bool` و`env_list` بتحوّل النصوص لأنواعها. الـ`Settings` كلاس ثابت (frozen) فيه كل حاجة البوت محتاجها، و`missing_requirements()` بتقولك إيه الناقص بالظبط.
+All configuration is read here. `load_dotenv` parses a `.env` file without an extra dependency, and `env_int`, `env_bool`, `env_list` convert values to their types. `Settings` is a frozen dataclass holding everything the app needs, and `missing_requirements()` names exactly what is absent.
 
 **`storage/db.py`**
-فتح SQLite + الجداول. أربع جداول: `messages` (كل رسالة بين المستخدم والبوت)، `facts` (المعلومات الثابتة عن المستخدم زي الاسم والمدينة)، `usage` (استهلاك كل مستخدم وخطته)، و`events` (سجل عام لو حبيت تكتب فيه حاجة). كل حاجة عن طريق دوال صغيرة `execute` و`fetchall` و`fetchone`.
+SQLite connection plus schema. Four tables: `messages` (the conversation per user), `facts` (stable details such as name and city), `usage` (per-user consumption and plan) and `events` (a general log you can write to). All access goes through `execute`, `fetchall` and `fetchone`.
 
 **`agent/models.py`**
-الأشكال الأساسية اللي بتتحرك في المشروع: `Message` (رسالة في المحادثة، ممكن يكون معاها tool calls)، `ToolCall` (طلب تنفيذ أداة)، `ToolResult` (نتيجة التنفيذ)، `LLMResponse` (رد الموديل)، و`AgentTurn` (نتيجة اللفة كاملة: الرد + الأدوات اللي اتنفذت + عدد الخطوات).
+The shapes that move through the app: `Message` (one turn, optionally carrying tool calls), `ToolCall`, `ToolResult`, `LLMResponse` (the model's reply) and `AgentTurn` (the whole result: reply, tools used, steps, stop reason).
 
 **`agent/prompts.py`**
-بيجهّز الـsystem prompt: قواعد الكلام، الوقت الحالي، وأي معلومات محفوظة عن المستخدم. لو عايز تغيّر شخصية البوت أو تزود قاعدة، المكان هنا.
+Builds the system prompt: behaviour rules, the current time, and the facts stored about the user. Change the bot's personality or add a rule here.
 
 **`agent/memory.py`**
-قراءة وكتابة الذاكرة. `append` بتحفظ رسالة، `history` بترجّع آخر كام رسالة بالترتيب الصح، `remember` و`forget` للfacts، و`clear` بتمسح كل حاجة عن مستخدم. كل حاجة متخزنة بـ`user_id` فمفيش خلط بين المستخدمين.
+Reads and writes memory. `append` stores a message, `history` returns the last N messages in order, `remember` and `forget` manage facts, `clear` wipes one user. Everything is keyed by `user_id`, so users never see each other's data.
 
 **`agent/core.py`**
-قلب المشروع: `AgentLoop`. بيبني الرسايل (system + تاريخ المحادثة + رسالة المستخدم)، بينادي الموديل، لو رجع tool calls بينفذها عن طريق الـregistry ويضيف النتايج للمحادثة، ويعيد. عنده سقف `max_steps` عشان ما يلفش للأبد، ولو خلص الخطوات من غير رد بيرجّع رسالة افتراضية بدل ما يسيب المستخدم من غير جواب.
+The heart: `AgentLoop`. It assembles the messages (system, history, the new user message), calls the model, executes any tool calls through the registry, appends the results, and repeats. `max_steps` caps the loop, and when the budget runs out it returns a fallback reply instead of leaving the user with silence.
 
 **`agent/errors.py`**
-أخطاء المشروع: `AgentError` و`ToolError` و`LLMError` و`QuotaExceeded`. وجودهم بيسهّل إنك تمسك نوع معين من الخطأ لو حبيت.
+`AgentError`, `ToolError`, `LLMError`, `QuotaExceeded`. Having named errors makes it easy to catch one kind without catching everything.
 
 **`llm/base.py`**
-عقد واحد بس: أي موديل لازم يكون عنده `complete(messages, tools)`. مش أكتر.
+One contract: every model client implements `complete(messages, tools)`.
 
 **`llm/gemini.py`**
-تنفيذ العقد ده على Gemini. بيحوّل رسايلنا لشكل جوجل (systemInstruction، contents، functionDeclarations)، بيبعت الطلب، وبيقرأ الرد: نص عادي أو functionCall. أي خطأ HTTP أو رد فاضي بيتحول لـ`LLMError`.
+That contract for Gemini. Converts our messages into Google's shape (`systemInstruction`, `contents`, `functionDeclarations`), sends the request, and reads the answer: text, `functionCall`, or both. HTTP errors and empty candidates become `LLMError`.
 
 **`llm/scripted.py`**
-موديل وهمي بيشتغل من غير نت ولا مفتاح. بيستخدم في الاختبارات وفي `--demo`: بتديله قايمة ردود جاهزة وهو بيرجّعها بالترتيب. ده اللي بيخلي المشروع قابل للاختبار من غير ما تصرف فلوس على API.
+A fake model that needs no network and no key. It takes a list of prepared responses and returns them in order, so the demo and the test suite can exercise the whole loop for free. Swap in a new provider by writing a class with `complete`.
 
 **`llm/factory.py`**
-بيختار الموديل حسب `LLM_PROVIDER`. لو حبيت تضيف موديل جديد (OpenAI مثلاً) اعمل ملف جديد فيه `complete` وضيف سطر هنا.
+Picks the client from `LLM_PROVIDER`. To add a provider, write the class and add one line here.
 
 **`tools/base.py`**
-شكل الأداة: اسم، وصف، schema للباراميترز، ودالة التنفيذ.
+The shape of a tool: name, description, JSON schema for the arguments, and the handler.
 
 **`tools/registry.py`**
-مكان واحد فيه كل الأدوات. بيصدّر الـschemas للموديل، وبينفذ الأداة اللي الموديل طلبها. أي استثناء جوه الأداة بيتحول لنتيجة فاشلة بدل ما يوقع البوت، وأي نتيجة طويلة بتتقص عند ٦٠٠٠ حرف.
+One place holding every tool. It exports the schemas to the model and executes whatever the model asks for. Exceptions inside a tool become a failed tool result instead of crashing the bot, and long output is trimmed to 6000 characters.
 
-**`tools/clock.py`** الوقت والتاريخ، مع timezone اختياري.
-**`tools/fetch_page.py`** بيجيب صفحة ويحوّل الـHTML لنص نضيف (بيشيل script وstyle).
-**`tools/web_search.py`** بحث ويب عن طريق Tavily، ولو مفيش مفتاح بيرجّع خطأ واضح.
-**`tools/files.py`** قراءة وكتابة ملفات جوه `WORKSPACE_DIR` بس. فيه حماية: أي مسار بيحاول يطلع برة المجلد بيترفض.
-**`tools/browser.py`** متصفح حقيقي بـPlaywright للصفحات اللي محتاجة JavaScript. مقفول افتراضيًا لحد ما تحط `BROWSER_ENABLED=true`.
-**`tools/defaults.py`** بيجمع كل الأدوات في registry واحد حسب الإعدادات.
+**`tools/clock.py`** Current date and time, with an optional IANA timezone.
+**`tools/fetch_page.py`** Downloads a page and turns the HTML into readable text, dropping script and style blocks.
+**`tools/web_search.py`** Web search through Tavily, with a clear error when no key is configured.
+**`tools/files.py`** Reads and writes files inside `WORKSPACE_DIR` only; any path that escapes the directory is rejected.
+**`tools/browser.py`** A real Playwright browser for pages that need JavaScript. Off by default until `BROWSER_ENABLED=true`.
+**`tools/defaults.py`** Assembles every tool into one registry according to the settings.
 
 **`limits/quota.py`**
-الحدود اليومية. كل مستخدم ليه صف في جدول `usage`: خطة، ثواني مستهلكة، بداية اليوم. أول ما اليوم يتغير العدّاد بيترجع صفر. `set_plan` بترقّي المستخدم وتحفظ تاريخ انتهاء، ولو الخطة انتهت بيرجع تلقائي لـfree.
+Daily limits. Each user has a row in `usage`: plan, seconds consumed, the day the window started. When the day changes the counter resets. `set_plan` upgrades a user and stores an expiry; an expired plan falls back to `free` automatically.
 
 **`channel/client.py`**
-التواصل مع Telegram Bot API: `getUpdates` و`sendMessage` و`getMe`. بيعمل تقسيم للرسايل الطويلة، وأي رد من تيليجرام فيه `ok: false` بيتحول لـ`TelegramError` برسالة الموقع نفسها.
+Talks to the Telegram Bot API: `getUpdates`, `sendMessage`, `getMe`. It splits long replies, and any response with `ok: false` becomes a `TelegramError` carrying the site's own message.
 
 **`channel/router.py`**
-بيستقبل الـupdate: بيتأكد من الـallowlist، بيشوف لو دي أوامر (`/start` و`/usage` و`/plan` و`/facts` و`/remember` و`/forget`)، بيشيك على الحد اليومي، وبعد كده بينادي الـagent ويبعت الرد. أي خطأ في الـagent بيتبعت للمستخدم كرسالة مفهومة مش traceback.
+Handles one update: checks the allowlist, handles commands (`/start`, `/usage`, `/plan`, `/facts`, `/remember`, `/forget`), checks the daily limit, then calls the agent and sends the reply. Agent failures reach the user as a readable message, never a traceback.
 
 **`channel/formatting.py`**
-تقسيم النص الطويل على حدود السطور، ودالة escape لو حبيت تستخدم Markdown.
+Splits long text on line boundaries, and escapes text when you want Markdown.
 
 **`scripts/mock_telegram.py`**
-سيرفر تيليجرام وهمي محلي. بيرد على `getUpdates` و`sendMessage` و`getMe` وبيسجل كل اللي اتبعت. ده اللي بيخلينا نختبر المشروع كامل من غير توكن حقيقي.
+A local fake Telegram server. It answers `getUpdates`, `sendMessage` and `getMe` and records everything sent, which lets the whole pipeline run without a real token.
 
-**`scripts/demo.py`** بيطبع لفة كاملة (رسالة → أداة → رد) بشكل مقروء.
-**`scripts/e2e_telegram_demo.py`** بيشغّل البوت الحقيقي على السيرفر الوهمي ويطبع الرسايل اللي اتبعتت.
+**`scripts/demo.py`** Prints one complete turn (message, tool, answer) in a readable form.
+**`scripts/e2e_telegram_demo.py`** Runs the real bot against the fake server and prints the messages it sent.
 
 **`tests/`**
-53 اختبار. كل ملف بختبر جزء: الإعدادات، الذاكرة، الحدود، الأدوات، اللفة، Gemini، قناة تيليجرام، الـrouter، واختبار end-to-end كامل.
+The pytest suite. Each file covers one layer: settings, memory, quotas, tools, the loop, Gemini mapping, the Telegram client, the router, and one end-to-end pass through a fake Telegram server.
 
-## إزاي تضيف أداة جديدة
+## Adding a tool
 
-1. اعمل ملف في `tools/` فيه `build()` بيرجّع `Tool` (اسم + وصف + schema + دالة).
-2. سجّلها في `tools/defaults.py`.
-3. اكتب اختبار ليها في `tests/test_tools.py`.
+1. Create a file in `tools/` with a `build()` that returns a `Tool` (name, description, schema, handler).
+2. Register it in `tools/defaults.py`.
+3. Add a test for it under `tests/`.
 
-مش محتاج تلمس الـprompt: الـschema بتوصل للموديل تلقائي.
+The schema reaches the model automatically; no prompt edit is needed.
 
-## إزاي تغيّر الحدود أو الخطط
+## Changing limits or plans
 
-الخطط في `limits/quota.py` جوه `DEFAULT_PLANS`، والحد المجاني من `.env` (`FREE_DAILY_MINUTES`). لو عايز تحدّ يومي مختلف لكل خطة، عدّل `daily_minutes` وخلاص.
+Plans live in `limits/quota.py` inside `DEFAULT_PLANS`, and the free allowance comes from `FREE_DAILY_MINUTES` in `.env`. To give a plan a different daily allowance, edit its `daily_minutes`.
 
-## حاجات متعمّدة إنها مش موجودة
+## Deliberately missing
 
-- **الدفع**: مفيش بوابة دفع. مكانها جاهز في `set_plan` لما تحب توصّل Stripe أو غيره.
-- **الويب هوك**: المشروع شغال long polling. لو عايز webhook، أضف route صغير يبعت الـupdate لنفس `router.handle_update`.
-- **لوحة أدمن**: الأوامر بس. لو عايز لوحة، اقرأ من جدول `usage` و`events`.
+- **Billing**: no payment provider. The seam is `set_plan` when you connect Stripe or similar.
+- **Webhooks**: the bot uses long polling. For a webhook, add a small route that forwards the update to `router.handle_update`.
+- **Admin panel**: commands only. Read `usage` and `events` if you build one.
 
-## نصايح تشغيل
+## Running it safely
 
-- شغّل `python run.py --check` الأول دايمًا قبل ما تنشر.
-- خلي `ADMIN_USER_IDS` فيه رقمك إنت بس في البداية.
-- خد نسخة من `data/agent.db` لو البيانات مهمة، كل الذاكرة والاستهلاك فيه.
+- Run `python run.py --check` before deploying.
+- Keep `ADMIN_USER_IDS` to your own id at first.
+- Back up `data/agent.db`; memory and usage both live there.

@@ -8,7 +8,7 @@ from scripts.mock_telegram import MockTelegramServer, build_update
 def test_full_pipeline_through_a_mock_telegram_api(settings, tmp_path):
     updates = [
         build_update("/start", update_id=1, message_id=1),
-        build_update("كام الساعة؟", update_id=2, message_id=2),
+        build_update("What time is it?", update_id=2, message_id=2),
         build_update("/usage", update_id=3, message_id=3),
     ]
     server = MockTelegramServer(updates=updates, port=0).start()
@@ -27,7 +27,7 @@ def test_full_pipeline_through_a_mock_telegram_api(settings, tmp_path):
         texts = [payload["text"] for payload in server.sent]
         assert len(texts) == 3
         assert "/usage" in texts[0]
-        assert "دلوقتي الساعة" in texts[1]
+        assert "It is" in texts[1]
         assert "plan=free" in texts[2]
         methods = [call["method"] for call in server.calls]
         assert methods[0] == "getUpdates"

@@ -3,14 +3,14 @@ import time
 
 logger = logging.getLogger(__name__)
 
-HELP_TEXT = """أنا مساعد شخصي على تيليجرام.
+HELP_TEXT = """I am a personal assistant running on Telegram.
 
-/start - بداية
-/usage - استهلاكك النهاردة وخطتك
-/facts - اللي فاكره عنك
-/remember key=value - احفظ معلومة
-/forget key - امسح معلومة
-/plan - الخطط المتاحة"""
+/start - getting started
+/usage - today's usage and your plan
+/facts - what I remember about you
+/remember key=value - save a fact
+/forget key - delete a fact
+/plan - available plans"""
 
 
 class Router:
@@ -45,15 +45,15 @@ class Router:
             self._send(chat_id, status.summary(), reply_to=reply_to)
             return True
         if command == "/plan":
-            lines = ["الخطط المتاحة:"]
+            lines = ["Available plans:"]
             for name, entry in self.plans.items():
-                lines.append(f"- {name}: {entry['daily_minutes']} دقيقة يوميًا ({entry['price']})")
+                lines.append(f"- {name}: {entry['daily_minutes']} min per day ({entry['price']})")
             self._send(chat_id, "\n".join(lines), reply_to=reply_to)
             return True
         if command == "/facts":
             facts = self.memory.facts(user_id)
             if not facts:
-                self._send(chat_id, "مفيش حاجة محفوظة عنك لحد دلوقتي.", reply_to=reply_to)
+                self._send(chat_id, "Nothing saved about you yet.", reply_to=reply_to)
             else:
                 body = "\n".join(f"- {key}: {value}" for key, value in sorted(facts.items()))
                 self._send(chat_id, body, reply_to=reply_to)
@@ -61,17 +61,17 @@ class Router:
         if command == "/remember":
             key, _, value = argument.partition("=")
             if not key.strip() or not value.strip():
-                self._send(chat_id, "الصيغة: /remember key=value", reply_to=reply_to)
+                self._send(chat_id, "Format: /remember key=value", reply_to=reply_to)
                 return True
             self.memory.remember(user_id, key.strip(), value.strip())
-            self._send(chat_id, f"حفظت: {key.strip()}", reply_to=reply_to)
+            self._send(chat_id, f"Saved: {key.strip()}", reply_to=reply_to)
             return True
         if command == "/forget":
             if not argument:
-                self._send(chat_id, "الصيغة: /forget key", reply_to=reply_to)
+                self._send(chat_id, "Format: /forget key", reply_to=reply_to)
                 return True
             self.memory.forget(user_id, argument)
-            self._send(chat_id, f"مسحت: {argument}", reply_to=reply_to)
+            self._send(chat_id, f"Deleted: {argument}", reply_to=reply_to)
             return True
         return False
 
@@ -87,7 +87,7 @@ class Router:
             return None
         if not self.is_allowed(user_id):
             logger.info("rejected user %s", user_id)
-            self._send(chat_id, "الحساب ده مش مفعّل. كلّم صاحب البوت.", reply_to=message_id)
+            self._send(chat_id, "This account is not enabled. Contact the bot owner.", reply_to=message_id)
             return None
         if text.startswith("/"):
             if self.handle_command(user_id, chat_id, text, message_id):
@@ -96,7 +96,7 @@ class Router:
         if not status.allowed:
             self._send(
                 chat_id,
-                f"خلص وقتك النهاردة ({status.plan}). بيتجدد الساعة ١٢ بالليل.",
+                f"Your time for today is used up ({status.plan}). It resets at midnight.",
                 reply_to=message_id,
             )
             return None
@@ -105,7 +105,7 @@ class Router:
             turn = self.agent.run(user_id, text)
         except Exception as exc:
             logger.exception("agent turn failed for %s", user_id)
-            self._send(chat_id, f"حصل خطأ وأنا بجاوب: {type(exc).__name__}", reply_to=message_id)
+            self._send(chat_id, f"Something went wrong while answering: {type(exc).__name__}", reply_to=message_id)
             return None
         elapsed = max(1, int(round(time.monotonic() - started)))
         self.quota.consume(user_id, elapsed)
