@@ -53,7 +53,7 @@ A turn looks like this:
 ## Quick start
 
 ```bash
-git clone https://github.com/MohamedAbu-Al-Saud/ai-telegram-agent.git
+git clone https://github.com/MohamedAbuAlSaud/ai-telegram-agent.git
 cd ai-telegram-agent
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
